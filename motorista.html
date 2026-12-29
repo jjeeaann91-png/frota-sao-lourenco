@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Frota São Lourenço • App do Motorista</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
+    .card {
+      max-width: 460px; margin: 0 auto; background: #1e293b;
+      border-radius: 16px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; color: #38bdf8; }
+    .sub { font-size: 0.85rem; color: #94a3b8; margin-bottom: 18px; }
+    label { display: block; font-size: 0.85rem; margin: 12px 0 4px; color: #cbd5e1; }
+    select, input, button {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155;
+      font-size: 1rem; outline: none;
+    }
+    select, input { background: #0f172a; color: #f8fafc; }
+    button { margin-top: 16px; font-weight: 700; cursor: pointer; border: none; }
+    .btn-start { background: #22c55e; color: #052e16; }
+    .btn-stop { background: #ef4444; color: #fff; }
+    .status {
+      margin-top: 16px; padding: 12px; border-radius: 10px; background: #0f172a;
+      font-size: 0.9rem; line-height: 1.5; border-left: 4px solid #64748b;
+    }
+    .status.ativo { border-left-color: #22c55e; }
+    .status.erro { border-left-color: #ef4444; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 0.75rem; font-weight: 700; background: #334155; color: #e2e8f0;
+    }
+    .pill.on { background: #166534; color: #bbf7d0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🚗 Frota São Lourenço</h1>
+    <div class="sub">App do Motorista • Monitoramento em Serviço</div>
+
+    <div id="setupArea">
+      <label for="veiculo">Veículo / Placa</label>
+      <select id="veiculo"><option>Carregando veículos...</option></select>
+
+      <label for="motorista">Motorista</label>
+      <select id="motorista"><option>Carregando motoristas...</option></select>
+
+      <label for="origem">Origem</label>
+      <input id="origem" type="text" value="Sede - São Lourenço do Piauí" />
+
+      <label for="destino">Destino da Viagem</label>
+      <select id="destino"></select>
+
+      <button class="btn-start" id="btnIniciar">▶ Iniciar Viagem e Ativar GPS</button>
+    </div>
+
+    <div id="emRotaArea" class="hidden">
+      <p><span class="pill on">EM ROTA</span> <strong id="resumoRota"></strong></p>
+      <button class="btn-stop" id="btnEncerrar">■ Cheguei ao Destino / Encerrar</button>
+    </div>
+
+    <div class="status" id="statusBox">
+      Aguardando início da viagem.<br />
+      Fila offline: <strong id="filaCount">0</strong> ponto(s).
+    </div>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
+    let watchId = null;
+    let viagemAtualId = null;
+    let ultimoEnvio = 0;
+    let filaOffline = JSON.parse(localStorage.getItem("fila_gps_slp") || "[]");
+
+    const statusBox = document.getElementById("statusBox");
+    const filaCount = document.getElementById("filaCount");
+    const destinoSel = document.getElementById("destino");
+
+    function atualizarFilaUI() {
+      filaCount.textContent = filaOffline.length;
+      localStorage.setItem("fila_gps_slp", JSON.stringify(filaOffline));
+    }
+
+    function setStatus(msg, classe = "") {
+      statusBox.className = "status " + classe;
+      statusBox.innerHTML = `${msg}<br/>Fila offline: <strong>${filaOffline.length}</strong> ponto(s).`;
+    }
+
+    async function carregarCadastros() {
+      destinoSel.innerHTML = APP_CONFIG.DESTINOS
+        .map((d, i) => `<option value="${i}">${d.nome}</option>`)
+        .join("");
+
+      const [{ data: veiculos }, { data: motoristas }] = await Promise.all([
+        sb.from("veiculos").select("*").eq("ativo", true).order("placa"),
+        sb.from("motoristas").select("*").eq("ativo", true).order("nome")
+      ]);
+
+      document.getElementById("veiculo").innerHTML = (veiculos || [])
+        .map(v => `<option value="${v.id}">${v.placa} — ${v.modelo} (${v.secretaria})</option>`)
+        .join("") || `<option value="">Nenhum veículo cadastrado</option>`;
+
+      document.getElementById("motorista").innerHTML = (motoristas || [])
+        .map(m => `<option value="${m.id}">${m.nome}</option>`)
+        .join("") || `<option value="">Nenhum motorista cadastrado</option>`;
+    }
+
+    async function lerBateria() {
+      try {
+        if (navigator.getBattery) {
+          const b = await navigator.getBattery();
+          return Math.round(b.level * 100);
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function descarregarFila() {
+      if (!navigator.onLine || filaOffline.length === 0) return;
+      const copia = [...filaOffline];
+      const { error } = await sb.from("historico_posicoes").insert(copia);
+      if (!error) {
+        filaOffline = [];
+        atualizarFilaUI();
+      }
+    }
+
+    async function enviarPosicao(pos) {
+      const agora = Date.now();
+      if (agora - ultimoEnvio < 5000) return;
+      ultimoEnvio = agora;
+
+      const veiculoId = document.getElementById("veiculo").value;
+      const motoristaId = document.getElementById("motorista").value;
+      const destino = APP_CONFIG.DESTINOS[destinoSel.value];
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const vel = pos.coords.speed ? +(pos.coords.speed * 3.6).toFixed(1) : 0;
+      const bateria = await lerBateria();
+      const timestamp = new Date().toISOString();
+
+      const pontoHistorico = {
+        veiculo_id: veiculoId,
+        motorista_id: motoristaId,
+        lat, lng, velocidade: vel, bateria, registrado_em: timestamp
+      };
+
+      if (!navigator.onLine) {
+        filaOffline.push(pontoHistorico);
+        atualizarFilaUI();
+        setStatus(`Sem sinal • ponto salvo localmente.<br/>Vel: ${vel} km/h`, "ativo");
+        return;
+      }
+
+      await descarregarFila();
+
+      const { kmRestante, chegadaPrevista } = calcularETA(
+        lat, lng, destino.lat, destino.lng, vel > 25 ? vel : destino.velMedia
+      );
+
+      await Promise.all([
+        sb.from("posicoes_atuais").upsert({
+          veiculo_id: veiculoId,
+          motorista_id: motoristaId,
+          lat, lng, velocidade: vel, bateria, em_servico: true, atualizado_em: timestamp
+        }),
+        sb.from("historico_posicoes").insert(pontoHistorico),
+        viagemAtualId
+          ? sb.from("viagens").update({
+              km_restante: kmRestante,
+              chegada_prevista: chegadaPrevista
+            }).eq("id", viagemAtualId)
+          : Promise.resolve()
+      ]);
+
+      const horaETA = new Date(chegadaPrevista).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      setStatus(
+        `GPS ativo • Enviado às ${new Date().toLocaleTimeString("pt-BR")}<br/>` +
+        `Velocidade: <strong>${vel} km/h</strong> • Bateria: <strong>${bateria ?? "--"}%</strong><br/>` +
+        `Faltam: <strong>${kmRestante} km</strong> • Previsão: <strong>${horaETA}</strong>`,
+        "ativo"
+      );
+    }
+
+    document.getElementById("btnIniciar").addEventListener("click", async () => {
+      if (!navigator.geolocation) {
+        return setStatus("GPS não suportado neste aparelho.", "erro");
+      }
+
+      const veiculoId = document.getElementById("veiculo").value;
+      const motoristaId = document.getElementById("motorista").value;
+      const origemNome = document.getElementById("origem").value.trim() || "Sede";
+      const destino = APP_CONFIG.DESTINOS[destinoSel.value];
+
+      const { data: viagem, error } = await sb.from("viagens").insert({
+        veiculo_id: veiculoId,
+        motorista_id: motoristaId,
+        origem_nome: origemNome,
+        destino_nome: destino.nome,
+        destino_lat: destino.lat,
+        destino_lng: destino.lng,
+        status: "em_rota",
+        saida_real: new Date().toISOString()
+      }).select().single();
+
+      if (error) {
+        return setStatus("Erro ao iniciar viagem: " + error.message, "erro");
+      }
+
+      viagemAtualId = viagem.id;
+      document.getElementById("resumoRota").textContent = `${origemNome} → ${destino.nome}`;
+      document.getElementById("setupArea").classList.add("hidden");
+      document.getElementById("emRotaArea").classList.remove("hidden");
+
+      watchId = navigator.geolocation.watchPosition(
+        enviarPosicao,
+        err => setStatus("Erro de GPS: " + err.message, "erro"),
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+      );
+    });
+
+    document.getElementById("btnEncerrar").addEventListener("click", async () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      const veiculoId = document.getElementById("veiculo").value;
+
+      await Promise.all([
+        sb.from("posicoes_atuais").update({ em_servico: false, atualizado_em: new Date().toISOString() }).eq("veiculo_id", veiculoId),
+        viagemAtualId
+          ? sb.from("viagens").update({
+              status: "concluida",
+              chegada_real: new Date().toISOString(),
+              km_restante: 0
+            }).eq("id", viagemAtualId)
+          : Promise.resolve()
+      ]);
+
+      viagemAtualId = null;
+      document.getElementById("emRotaArea").classList.add("hidden");
+      document.getElementById("setupArea").classList.remove("hidden");
+      setStatus("Viagem encerrada e chegada registrada com sucesso.");
+    });
+
+    atualizarFilaUI();
+    carregarCadastros();
+  </script>
+</body>
+</html>
