@@ -102,6 +102,7 @@
 
       <div class="secao secao-cadastro">
         <h2>Parear Celular (GPS)</h2>
+        <select id="parearVeiculo"><option value="">Carregando veículos...</option></select>
         <input id="celularNumero" type="tel" placeholder="Número (ex: +5589999999999)" />
         <input id="codigoPareamento" type="text" placeholder="Código (ex: SLP-8492)" />
         <button class="btn-acao" id="btnParearCelular" type="button">Vincular Celular</button>
@@ -173,6 +174,15 @@
     function renderCentral() {
       camadaFrota.clearLayers();
       const lista = document.getElementById("listaCentral");
+      const selParear = document.getElementById("parearVeiculo");
+      const valorAnterior = selParear.value;
+
+      selParear.innerHTML = estado.veiculos.length
+        ? estado.veiculos.map(v => `<option value="${v.id}">${v.placa} — ${v.modelo}</option>`).join("")
+        : `<option value="">Nenhum veículo cadastrado</option>`;
+      if (valorAnterior && estado.veiculos.some(v => v.id === valorAnterior)) {
+        selParear.value = valorAnterior;
+      }
 
       lista.innerHTML = estado.veiculos.map(v => {
         const pos = estado.posicoes.find(p => p.veiculo_id === v.id);
@@ -184,7 +194,11 @@
             className: "", iconSize: [30, 30], iconAnchor: [15, 15]
           });
           L.marker([pos.lat, pos.lng], { icon: divIcon })
-            .bindPopup(`<strong>${v.placa}</strong> • ${v.secretaria}<br/>Vel: ${pos.velocidade ?? 0} km/h | Bat: ${pos.bateria ?? "--"}%`)
+            .bindPopup(
+              `<strong>${v.placa}</strong> • ${v.secretaria}<br/>` +
+              `Vel: ${pos.velocidade ?? 0} km/h | Bat: ${pos.bateria ?? "--"}%` +
+              (pos.numero_celular ? `<br/>Linha: ${pos.numero_celular}` : "")
+            )
             .addTo(camadaFrota);
         }
 
@@ -265,6 +279,7 @@
     });
 
     document.getElementById("btnParearCelular").addEventListener("click", async () => {
+      const veiculoId = document.getElementById("parearVeiculo").value || null;
       const numero = document.getElementById("celularNumero").value.trim();
       const codigo = document.getElementById("codigoPareamento").value.trim().toUpperCase();
       const msg = document.getElementById("msgPareamento");
@@ -275,12 +290,16 @@
         return;
       }
 
-      const { error } = await sb.from("dispositivos_gps").insert({
-        numero_celular: numero,
-        codigo_pareamento: codigo,
-        status: "pareado",
-        pareado_em: new Date().toISOString()
-      });
+      const { error } = await sb.from("dispositivos_gps").upsert(
+        {
+          veiculo_id: veiculoId,
+          numero_celular: numero,
+          codigo_pareamento: codigo,
+          status: "pareado",
+          pareado_em: new Date().toISOString()
+        },
+        { onConflict: "codigo_pareamento" }
+      );
 
       if (error) {
         msg.style.color = "#fca5a5";
