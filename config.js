@@ -1,5 +1,5 @@
 window.APP_CONFIG = {
-  SUPABASE_URL: "https://swtakyoxfmkrsxcrlvij.supabase.co",
+SUPABASE_URL: "https://swtakycxfmkrsxcrlvij.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_vKYNwisjCKj1dwy2lw6ntQ_feYSBpeF",
   MUNICIPIO_CENTRO: [-9.1678, -42.5419],
   ZOOM_PADRAO: 12,
