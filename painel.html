@@ -29,6 +29,7 @@
       background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px;
       box-shadow: 0 2px 6px rgba(15,23,42,0.08); border-left: 5px solid #22c55e; cursor: pointer;
     }
+    .card.seguindo { outline: 2px solid #0284c7; }
     .card.offline { border-left-color: #94a3b8; opacity: 0.8; }
     .card h3 { margin: 0 0 4px; font-size: 1rem; display: flex; justify-content: space-between; }
     .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; background: #dcfce7; color: #166534; }
@@ -68,6 +69,7 @@
 
     const icones = { ambulancia: "🚑", onibus: "🚌", cacamba: "🚛", carro: "🚗", moto: "🏍️" };
     let filtroAtual = "TODAS";
+    let veiculoSeguidoId = null;
     let marcadores = {};
     let cache = { veiculos: [], motoristas: [], posicoes: [], viagens: [] };
 
@@ -102,15 +104,17 @@
           }
           marcadores[v.id].bindPopup(
             `<strong>${v.placa}</strong> (${v.secretaria})<br/>` +
-            `${mot ? mot.nome : "Sem motorista"}<br/>Vel: ${pos.velocidade ?? 0} km/h`
+            `${mot ? mot.nome : "Sem motorista"}<br/>Vel: ${pos.velocidade ?? 0} km/h` +
+            (pos.numero_celular ? `<br/>Celular: ${pos.numero_celular}` : "")
           );
         }
 
+        const seguindo = veiculoSeguidoId === v.id;
         html += `
-          <div class="card ${online ? "" : "offline"}" onclick="focar(${pos ? pos.lat : "null"}, ${pos ? pos.lng : "null"})">
+          <div class="card ${online ? "" : "offline"} ${seguindo ? "seguindo" : ""}" onclick="focar('${v.id}', ${pos ? pos.lat : "null"}, ${pos ? pos.lng : "null"})">
             <h3>
               <span>${icone} ${v.placa} — ${v.modelo}</span>
-              <span class="badge ${online ? "" : "off"}">${online ? "EM ROTA" : "OFFLINE"}</span>
+              <span class="badge ${online ? "" : "off"}">${online ? (seguindo ? "SEGUINDO" : "EM ROTA") : "OFFLINE"}</span>
             </h3>
             <div class="info">
               <strong>${v.secretaria}</strong> • Motorista: ${mot ? mot.nome : "—"}<br/>
@@ -131,8 +135,10 @@
       lista.innerHTML = html || "<p>Nenhum veículo encontrado para este filtro.</p>";
     }
 
-    window.focar = function (lat, lng) {
-      if (lat && lng) map.setView([lat, lng], 15, { animate: true });
+    window.focar = function (veiculoId, lat, lng) {
+      veiculoSeguidoId = veiculoSeguidoId === veiculoId ? null : veiculoId;
+      if (veiculoSeguidoId && lat && lng) map.setView([lat, lng], 16, { animate: true });
+      renderizar();
     };
 
     async function carregarTudo() {
@@ -153,9 +159,14 @@
 
     sb.channel("frota-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "posicoes_atuais" }, payload => {
-        const idx = cache.posicoes.findIndex(p => p.veiculo_id === payload.new.veiculo_id);
-        if (idx >= 0) cache.posicoes[idx] = payload.new;
-        else cache.posicoes.push(payload.new);
+        const nova = payload.new;
+        if (!nova) return;
+        const idx = cache.posicoes.findIndex(p => p.veiculo_id === nova.veiculo_id);
+        if (idx >= 0) cache.posicoes[idx] = nova;
+        else cache.posicoes.push(nova);
+        if (nova.veiculo_id === veiculoSeguidoId && nova.lat && nova.lng) {
+          map.panTo([nova.lat, nova.lng], { animate: true });
+        }
         renderizar();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "viagens" }, () => carregarTudo())
