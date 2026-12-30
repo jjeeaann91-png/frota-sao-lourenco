@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
   <title>Painel Executivo • Frota São Lourenço do Piauí</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -12,17 +14,17 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; }
     header {
-      background: #0f172a; color: #fff; padding: 14px 20px;
+      background: #0f172a; color: #fff; padding: 12px 18px;
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
     }
-    header h1 { margin: 0; font-size: 1.15rem; }
-    .filtros { display: flex; gap: 8px; flex-wrap: wrap; }
-    .filtros button {
+    header h1 { margin: 0; font-size: 1.08rem; }
+    .controles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .filtros button, .acoes-topo button {
       border: 1px solid #334155; background: #1e293b; color: #e2e8f0;
-      padding: 6px 12px; border-radius: 99px; cursor: pointer; font-size: 0.85rem;
+      padding: 6px 11px; border-radius: 99px; cursor: pointer; font-size: 0.82rem;
     }
     .filtros button.ativo { background: #38bdf8; color: #0f172a; border-color: #38bdf8; font-weight: 700; }
-    .layout { display: grid; grid-template-columns: 1fr 400px; height: calc(100vh - 60px); }
+    .layout { display: grid; grid-template-columns: 1fr 405px; height: calc(100vh - 58px); }
     #map { width: 100%; height: 100%; }
     .sidebar { overflow-y: auto; padding: 14px; background: #f8fafc; border-left: 1px solid #cbd5e1; }
     .card {
@@ -30,12 +32,12 @@
       box-shadow: 0 2px 6px rgba(15,23,42,0.08); border-left: 5px solid #22c55e; cursor: pointer;
     }
     .card.seguindo { outline: 2px solid #0284c7; }
-    .card.offline { border-left-color: #94a3b8; opacity: 0.8; }
-    .card h3 { margin: 0 0 4px; font-size: 1rem; display: flex; justify-content: space-between; }
+    .card.offline { border-left-color: #94a3b8; opacity: 0.85; }
+    .card h3 { margin: 0 0 4px; font-size: 0.98rem; display: flex; justify-content: space-between; gap: 8px; }
     .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; background: #dcfce7; color: #166534; }
     .badge.off { background: #e2e8f0; color: #475569; }
-    .info { font-size: 0.84rem; color: #334155; line-height: 1.5; margin-top: 6px; }
-    .rota { background: #f1f5f9; padding: 8px; border-radius: 8px; margin-top: 8px; font-size: 0.82rem; }
+    .info { font-size: 0.83rem; color: #334155; line-height: 1.5; margin-top: 6px; }
+    .rota { background: #f1f5f9; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 0.8rem; line-height: 1.45; }
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; height: auto; }
       #map { height: 45vh; }
@@ -45,12 +47,19 @@
 <body>
   <header>
     <h1>📍 Prefeitura de São Lourenço do Piauí • Frota ao Vivo</h1>
-    <div class="filtros" id="filtrosSec">
-      <button class="ativo" data-sec="TODAS">Todas</button>
-      <button data-sec="Saúde">Saúde</button>
-      <button data-sec="Educação">Educação</button>
-      <button data-sec="Obras">Obras</button>
-      <button data-sec="Administração">Administração</button>
+    <div class="controles">
+      <div class="filtros" id="filtrosSec">
+        <button class="ativo" data-sec="TODAS">Todas</button>
+        <button data-sec="Saúde">Saúde</button>
+        <button data-sec="Educação">Educação</button>
+        <button data-sec="Obras">Obras</button>
+        <button data-sec="Administração">Administração</button>
+      </div>
+      <div class="acoes-topo">
+        <button id="btnCentralizar" type="button">🎯 Município</button>
+        <button id="btnRegua" type="button">📏 Régua</button>
+        <button id="btnTelaCheia" type="button">⛶ Tela Cheia</button>
+      </div>
     </div>
   </header>
 
@@ -60,16 +69,28 @@
   </div>
 
   <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+
     const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
     const map = L.map("map").setView(APP_CONFIG.MUNICIPIO_CENTRO, APP_CONFIG.ZOOM_PADRAO);
 
-    L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-      maxZoom: 20, attribution: "© Google Maps"
-    }).addTo(map);
+    const mapaGoogleHibrido = L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", { maxZoom: 20, attribution: "© Google" });
+    const mapaOSM = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+    const mapaRelevo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenTopoMap" });
+    mapaGoogleHibrido.addTo(map);
+    L.control.layers({
+      "Satélite (Google Híbrido)": mapaGoogleHibrido,
+      "Ruas (Leve / 3G)": mapaOSM,
+      "Relevo / Rural": mapaRelevo
+    }, null, { position: "topright" }).addTo(map);
 
+    const camadaRotaSombra = L.layerGroup().addTo(map);
+    const camadaRegua = L.layerGroup().addTo(map);
     const icones = { ambulancia: "🚑", onibus: "🚌", cacamba: "🚛", carro: "🚗", moto: "🏍️" };
     let filtroAtual = "TODAS";
     let veiculoSeguidoId = null;
+    let modoRegua = false;
+    let pontosRegua = [];
     let marcadores = {};
     let cache = { veiculos: [], motoristas: [], posicoes: [], viagens: [] };
 
@@ -78,39 +99,60 @@
       return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     }
 
+    async function desenharSombraRota(origemLat, origemLng, destLat, destLng, tipoVeiculo, paradasMin = 10) {
+      camadaRotaSombra.clearLayers();
+      let coords = [[origemLat, origemLng], [destLat, destLng]];
+      let distanciaKm = +(window.calcularDistanciaKm(origemLat, origemLng, destLat, destLng) * 1.25).toFixed(1);
+      let duracaoMin = Math.round((distanciaKm / 45) * 60);
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${origemLng},${origemLat};${destLng},${destLat}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        const json = await resp.json();
+        if (json.routes?.[0]) {
+          const r = json.routes[0];
+          coords = r.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          distanciaKm = +(r.distance / 1000).toFixed(1);
+          duracaoMin = Math.round(r.duration / 60);
+        }
+      } catch (_) {}
+
+      L.polyline(coords, { color: "#0ea5e9", weight: 12, opacity: 0.28, lineCap: "round" }).addTo(camadaRotaSombra);
+      const linha = L.polyline(coords, { color: "#38bdf8", weight: 3.5, dashArray: "8,6", opacity: 0.95 }).addTo(camadaRotaSombra);
+      const comb = window.calcularCustoCombustivel(distanciaKm, tipoVeiculo);
+      linha.bindPopup(
+        `<strong>Rota Travada</strong><br/>Distância: <strong>${distanciaKm} km</strong><br/>` +
+        `Tempo c/ paradas (${paradasMin} min): <strong>${duracaoMin + paradasMin} min</strong><br/>` +
+        `Combustível est.: <strong>${comb.litros} L (R$ ${comb.valor.toFixed(2).replace(".", ",")})</strong>`
+      ).openPopup();
+    }
+
     function renderizar() {
       const lista = document.getElementById("listaVeiculos");
-      const veiculosFiltrados = cache.veiculos.filter(
-        v => filtroAtual === "TODAS" || v.secretaria === filtroAtual
-      );
+      const veiculosFiltrados = cache.veiculos.filter(v => filtroAtual === "TODAS" || v.secretaria === filtroAtual);
 
-      let html = "";
-      veiculosFiltrados.forEach(v => {
+      lista.innerHTML = veiculosFiltrados.map(v => {
         const pos = cache.posicoes.find(p => p.veiculo_id === v.id);
-        const mot = cache.motoristas.find(m => m.id === (pos?.motorista_id));
+        const mot = cache.motoristas.find(m => m.id === pos?.motorista_id);
         const viagem = cache.viagens.find(vg => vg.veiculo_id === v.id && vg.status === "em_rota");
-
         const segSemSinal = pos ? (Date.now() - new Date(pos.atualizado_em).getTime()) / 1000 : Infinity;
         const online = pos && pos.em_servico && segSemSinal <= APP_CONFIG.TIMEOUT_OFFLINE_SEG;
         const icone = icones[v.tipo] || "🚗";
 
         if (pos) {
-          const markerHtml = `<div style="font-size:26px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))">${icone}</div>`;
-          const divIcon = L.divIcon({ html: markerHtml, className: "", iconSize: [30, 30], iconAnchor: [15, 15] });
-          if (marcadores[v.id]) {
-            marcadores[v.id].setLatLng([pos.lat, pos.lng]);
-          } else {
-            marcadores[v.id] = L.marker([pos.lat, pos.lng], { icon: divIcon }).addTo(map);
-          }
-          marcadores[v.id].bindPopup(
-            `<strong>${v.placa}</strong> (${v.secretaria})<br/>` +
-            `${mot ? mot.nome : "Sem motorista"}<br/>Vel: ${pos.velocidade ?? 0} km/h` +
-            (pos.numero_celular ? `<br/>Celular: ${pos.numero_celular}` : "")
-          );
+          const divIcon = L.divIcon({
+            html: `<div style="font-size:26px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))">${icone}</div>`,
+            className: "", iconSize: [30, 30], iconAnchor: [15, 15]
+          });
+          if (marcadores[v.id]) marcadores[v.id].setLatLng([pos.lat, pos.lng]);
+          else marcadores[v.id] = L.marker([pos.lat, pos.lng], { icon: divIcon }).addTo(map);
+          marcadores[v.id].bindPopup(`<strong>${v.placa}</strong> (${v.secretaria})<br/>${mot ? mot.nome : "Sem motorista"}<br/>Vel: ${pos.velocidade ?? 0} km/h`);
         }
 
         const seguindo = veiculoSeguidoId === v.id;
-        html += `
+        const comb = viagem && viagem.km_restante ? window.calcularCustoCombustivel(viagem.km_restante, v.tipo) : null;
+
+        return `
           <div class="card ${online ? "" : "offline"} ${seguindo ? "seguindo" : ""}" onclick="focar('${v.id}', ${pos ? pos.lat : "null"}, ${pos ? pos.lng : "null"})">
             <h3>
               <span>${icone} ${v.placa} — ${v.modelo}</span>
@@ -123,50 +165,73 @@
             ${viagem ? `
               <div class="rota">
                 <strong>${viagem.origem_nome} → ${viagem.destino_nome}</strong><br/>
-                Saída: <strong>${fmtHora(viagem.saida_real)}</strong> |
-                Previsão: <strong>${fmtHora(viagem.chegada_prevista)}</strong><br/>
-                Distância restante: <strong>${viagem.km_restante ?? "--"} km</strong>
-              </div>
-            ` : `<div class="rota">Sem viagem ativa registrada</div>`}
-          </div>
-        `;
-      });
-
-      lista.innerHTML = html || "<p>Nenhum veículo encontrado para este filtro.</p>";
+                Saída: <strong>${fmtHora(viagem.saida_real)}</strong> | Previsão: <strong>${fmtHora(viagem.chegada_prevista)}</strong><br/>
+                Restante: <strong>${viagem.km_restante ?? "--"} km</strong>
+                ${comb ? ` • Comb. est.: <strong>${comb.litros} L (R$ ${comb.valor.toFixed(2).replace(".", ",")})</strong>` : ""}
+              </div>` : `<div class="rota">Sem viagem ativa registrada</div>`}
+          </div>`;
+      }).join("") || "<p>Nenhum veículo encontrado para este filtro.</p>";
     }
 
     window.focar = function (veiculoId, lat, lng) {
       veiculoSeguidoId = veiculoSeguidoId === veiculoId ? null : veiculoId;
-      if (veiculoSeguidoId && lat && lng) map.setView([lat, lng], 16, { animate: true });
+      const v = cache.veiculos.find(item => item.id === veiculoId);
+      const viagem = cache.viagens.find(vg => vg.veiculo_id === veiculoId && vg.status === "em_rota");
+      if (veiculoSeguidoId && lat && lng) {
+        map.setView([lat, lng], 15, { animate: true });
+        if (viagem && viagem.destino_lat && viagem.destino_lng) {
+          desenharSombraRota(lat, lng, viagem.destino_lat, viagem.destino_lng, v?.tipo || "carro", APP_CONFIG.PARADAS_PADRAO_MIN || 10);
+        }
+      } else {
+        camadaRotaSombra.clearLayers();
+      }
       renderizar();
     };
 
     async function carregarTudo() {
-      const [{ data: veiculos }, { data: motoristas }, { data: posicoes }, { data: viagens }] = await Promise.all([
-        sb.from("veiculos").select("*").eq("ativo", true).order("placa"),
-        sb.from("motoristas").select("*"),
-        sb.from("posicoes_atuais").select("*"),
-        sb.from("viagens").select("*").eq("status", "em_rota")
-      ]);
-      cache = {
-        veiculos: veiculos || [],
-        motoristas: motoristas || [],
-        posicoes: posicoes || [],
-        viagens: viagens || []
-      };
+      try {
+        const [{ data: veiculos }, { data: motoristas }, { data: posicoes }, { data: viagens }] = await Promise.all([
+          sb.from("veiculos").select("*").eq("ativo", true).order("placa"),
+          sb.from("motoristas").select("*"),
+          sb.from("posicoes_atuais").select("*"),
+          sb.from("viagens").select("*").eq("status", "em_rota")
+        ]);
+        cache = { veiculos: veiculos || [], motoristas: motoristas || [], posicoes: posicoes || [], viagens: viagens || [] };
+        localStorage.setItem("cache_painel_slp", JSON.stringify(cache));
+      } catch (_) {
+        cache = JSON.parse(localStorage.getItem("cache_painel_slp") || '{"veiculos":[],"motoristas":[],"posicoes":[],"viagens":[]}');
+      }
       renderizar();
     }
+
+    document.getElementById("btnCentralizar").addEventListener("click", () => map.setView(APP_CONFIG.MUNICIPIO_CENTRO, APP_CONFIG.ZOOM_PADRAO, { animate: true }));
+    document.getElementById("btnTelaCheia").addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    });
+    document.getElementById("btnRegua").addEventListener("click", () => {
+      modoRegua = !modoRegua; pontosRegua = []; camadaRegua.clearLayers();
+      alert(modoRegua ? "Régua ativada: clique em 2 pontos." : "Régua desativada.");
+    });
+    map.on("click", (e) => {
+      if (!modoRegua) return;
+      pontosRegua.push(e.latlng);
+      L.circleMarker(e.latlng, { radius: 6, color: "#facc15", fillOpacity: 1 }).addTo(camadaRegua);
+      if (pontosRegua.length === 2) {
+        const km = window.calcularDistanciaKm(pontosRegua[0].lat, pontosRegua[0].lng, pontosRegua[1].lat, pontosRegua[1].lng);
+        const linha = L.polyline(pontosRegua, { color: "#facc15", weight: 3, dashArray: "6,6" }).addTo(camadaRegua);
+        linha.bindPopup(`Linha reta: <strong>${km.toFixed(2)} km</strong><br/>Estrada est.: <strong>${(km * 1.25).toFixed(2)} km</strong>`).openPopup();
+        pontosRegua = []; modoRegua = false;
+      }
+    });
 
     sb.channel("frota-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "posicoes_atuais" }, payload => {
         const nova = payload.new;
         if (!nova) return;
         const idx = cache.posicoes.findIndex(p => p.veiculo_id === nova.veiculo_id);
-        if (idx >= 0) cache.posicoes[idx] = nova;
-        else cache.posicoes.push(nova);
-        if (nova.veiculo_id === veiculoSeguidoId && nova.lat && nova.lng) {
-          map.panTo([nova.lat, nova.lng], { animate: true });
-        }
+        if (idx >= 0) cache.posicoes[idx] = nova; else cache.posicoes.push(nova);
+        if (nova.veiculo_id === veiculoSeguidoId && nova.lat && nova.lng) map.panTo([nova.lat, nova.lng], { animate: true });
         renderizar();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "viagens" }, () => carregarTudo())
