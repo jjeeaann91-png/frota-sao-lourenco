@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
   <title>Central de Frota • Geo São Lourenço do Piauí</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -12,42 +14,46 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; }
     header {
-      height: 58px; padding: 0 18px; background: #020617; border-bottom: 1px solid #1e293b;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      min-height: 58px; padding: 8px 16px; background: #020617; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     }
-    header .titulo { font-weight: 700; font-size: 1rem; color: #38bdf8; }
-    header nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    header .titulo { font-weight: 700; font-size: 0.98rem; color: #38bdf8; }
+    header nav { display: flex; gap: 6px; flex-wrap: wrap; }
     header a, header button {
       background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
-      padding: 6px 12px; border-radius: 8px; text-decoration: none; font-size: 0.84rem; cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; text-decoration: none; font-size: 0.8rem; cursor: pointer;
     }
-    .grid { display: grid; grid-template-columns: 330px 1fr; height: calc(100vh - 58px); }
+    .grid { display: grid; grid-template-columns: 345px 1fr; height: calc(100vh - 58px); }
     aside { background: #1e293b; padding: 14px; overflow-y: auto; border-right: 1px solid #334155; }
     #map { width: 100%; height: 100%; }
-    .secao { margin-bottom: 18px; }
-    .secao h2 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin: 0 0 8px; }
+    .secao { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+    .secao h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin: 0 0 8px; }
     .item-frota {
       background: #0f172a; border: 1px solid #334155; border-radius: 10px;
       padding: 10px; margin-bottom: 8px; cursor: pointer;
     }
     .item-frota:hover { border-color: #38bdf8; }
-    .linha-topo { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.9rem; }
-    .meta { font-size: 0.78rem; color: #94a3b8; margin-top: 4px; }
-    .toggle { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; margin-bottom: 6px; cursor: pointer; }
+    .linha-topo { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.88rem; }
+    .meta { font-size: 0.76rem; color: #94a3b8; margin-top: 4px; }
+    .toggle { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; margin-bottom: 6px; cursor: pointer; }
     .toggle input[type="checkbox"] { width: auto; margin: 0; }
-    input[type="text"],
-    input[type="tel"],
-    select {
+    input[type="text"], input[type="tel"], input[type="number"], input[type="file"], select {
       width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #334155;
-      background: #0f172a; color: #f8fafc; margin-bottom: 8px; font-size: 0.86rem;
+      background: #0f172a; color: #f8fafc; margin-bottom: 8px; font-size: 0.84rem;
     }
-    .btn-acao {
-      width: 100%; padding: 9px; border-radius: 8px; border: none;
-      background: #22c55e; color: #052e16; font-weight: 700; cursor: pointer;
+    .btn-acao, .btn-sec {
+      width: 100%; padding: 8px 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.84rem;
     }
-    .msg { font-size: 0.8rem; color: #86efac; margin-top: 6px; min-height: 18px; }
+    .btn-acao { border: none; background: #22c55e; color: #052e16; }
+    .btn-rota { border: none; background: #0284c7; color: #fff; margin-top: 4px; }
+    .btn-sec { border: 1px solid #475569; background: #0f172a; color: #e2e8f0; margin-top: 4px; }
+    .msg { font-size: 0.78rem; color: #86efac; margin-top: 6px; min-height: 16px; }
+    .resumo-rota {
+      background: #0f172a; border: 1px solid #0369a1; border-radius: 8px;
+      padding: 8px 10px; font-size: 0.8rem; line-height: 1.5; margin-top: 8px; display: none;
+    }
     body.embed header, body.embed .secao-cadastro { display: none; }
-    body.embed .grid { grid-template-columns: 300px 1fr; height: 100vh; }
+    body.embed .grid { grid-template-columns: 310px 1fr; height: 100vh; }
     @media (max-width: 900px) {
       .grid { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; height: auto; }
       #map { height: 52vh; }
@@ -61,6 +67,9 @@
       <a href="painel.html">Painel Executivo</a>
       <a href="motorista.html">App Motorista</a>
       <button id="btnMinhaPosicao" type="button">📍 Posição Atual</button>
+      <button id="btnCentralizar" type="button">🎯 Município</button>
+      <button id="btnRegua" type="button">📏 Régua</button>
+      <button id="btnTelaCheia" type="button">⛶ Tela Cheia</button>
       <button id="btnLimparTrilha" type="button">Limpar Trilha</button>
     </nav>
   </header>
@@ -75,6 +84,24 @@
       </div>
 
       <div class="secao">
+        <h2>Subir Arquivos Geo São Lourenço</h2>
+        <input id="inputGeoJson" type="file" accept=".geojson,.json,application/geo+json,application/json" multiple />
+        <div id="listaCamadasUpload" class="meta">Nenhum arquivo enviado ainda.</div>
+        <button id="btnLimparGeoJson" class="btn-sec" type="button">🗑️ Remover Camadas Enviadas</button>
+        <div class="msg" id="msgGeoJson"></div>
+      </div>
+
+      <div class="secao">
+        <h2>Travar Rota &amp; Sombra de Percurso</h2>
+        <select id="rotaVeiculo"></select>
+        <select id="rotaOrigem"></select>
+        <select id="rotaDestino"></select>
+        <input id="rotaParadas" type="number" min="0" max="300" value="10" placeholder="Paradas estimadas (min)" />
+        <button id="btnTravarRota" class="btn-rota" type="button">🛣️ Travar Rota e Mostrar Sombra</button>
+        <div id="resumoRota" class="resumo-rota"></div>
+      </div>
+
+      <div class="secao">
         <h2>Veículos (clique p/ trilha do dia)</h2>
         <div id="listaCentral">Carregando...</div>
       </div>
@@ -82,7 +109,7 @@
       <div class="secao secao-cadastro">
         <h2>Cadastrar Veículo</h2>
         <input id="placa" type="text" placeholder="Placa (ex: SLP-0004)" />
-        <input id="modelo" type="text" placeholder="Modelo (ex: Hilux / Van TFD)" />
+        <input id="modelo" type="text" placeholder="Modelo (ex: Hilux / Pop 100)" />
         <select id="secretaria">
           <option value="Saúde">Saúde</option>
           <option value="Educação">Educação</option>
@@ -114,6 +141,9 @@
   </div>
 
   <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
     if (new URLSearchParams(location.search).get("modo") === "embed") {
       document.body.classList.add("embed");
     }
@@ -121,52 +151,187 @@
     const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
     const map = L.map("map").setView(APP_CONFIG.MUNICIPIO_CENTRO, APP_CONFIG.ZOOM_PADRAO);
 
-    L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-      maxZoom: 20, attribution: "© Google Maps"
-    }).addTo(map);
+    const mapaGoogleHibrido = L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", { maxZoom: 20, attribution: "© Google" });
+    const mapaOSM = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+    const mapaRelevo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenTopoMap" });
+    mapaGoogleHibrido.addTo(map);
+    L.control.layers({
+      "Satélite (Google Híbrido)": mapaGoogleHibrido,
+      "Ruas (Leve / 3G)": mapaOSM,
+      "Relevo / Rural": mapaRelevo
+    }, null, { position: "topright" }).addTo(map);
 
     const camadaLimite = L.geoJSON(null, { style: { color: "#38bdf8", weight: 2.5, fillOpacity: 0.05 } }).addTo(map);
     const camadaLocalidades = L.geoJSON(null, {
-      onEachFeature: (f, layer) => {
-        if (f.properties?.nome) layer.bindTooltip(f.properties.nome);
-      }
+      onEachFeature: (f, layer) => { if (f.properties?.nome) layer.bindTooltip(f.properties.nome); }
     }).addTo(map);
+    const camadaGeoUpload = L.layerGroup().addTo(map);
     const camadaFrota = L.layerGroup().addTo(map);
+    const camadaRotaSombra = L.layerGroup().addTo(map);
+    const camadaRegua = L.layerGroup().addTo(map);
 
     let trilhaAtual = null;
     let marcadorUsuario = null;
     let circuloPrecisao = null;
+    let modoRegua = false;
+    let pontosRegua = [];
     let estado = { veiculos: [], posicoes: [] };
     const icones = { ambulancia: "🚑", onibus: "🚌", cacamba: "🚛", carro: "🚗", moto: "🏍️" };
+    const STORAGE_GEO_KEY = "geo_slp_camadas_upload_v1";
+
+    // Preencher selects de rota
+    const destinos = APP_CONFIG.DESTINOS || [];
+    document.getElementById("rotaOrigem").innerHTML = destinos.map((d, i) => `<option value="${i}">Origem: ${d.nome}</option>`).join("");
+    document.getElementById("rotaDestino").innerHTML = destinos.map((d, i) => `<option value="${i}" ${d.nome.includes("Riachinho") ? "selected" : ""}>Destino: ${d.nome}</option>`).join("");
+
+    // Upload GeoJSON offline
+    function salvarCamadasNoCache(lista) { localStorage.setItem(STORAGE_GEO_KEY, JSON.stringify(lista)); }
+    function carregarCamadasDoCache() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_GEO_KEY) || "[]"); } catch (_) { return []; }
+    }
+    function corPorNomeArquivo(nome) {
+      const n = (nome || "").toLowerCase();
+      if (n.includes("limite") || n.includes("lim_")) return "#38bdf8";
+      if (n.includes("localidade")) return "#facc15";
+      if (n.includes("estrada") || n.includes("rodovia") || n.includes("via")) return "#f97316";
+      if (n.includes("agua") || n.includes("hidro") || n.includes("rio") || n.includes("barragem")) return "#06b6d4";
+      return "#a855f7";
+    }
+
+    function renderizarCamadasUpload() {
+      camadaGeoUpload.clearLayers();
+      const camadas = carregarCamadasDoCache();
+      const listaEl = document.getElementById("listaCamadasUpload");
+      if (!camadas.length) {
+        listaEl.innerHTML = "Nenhum arquivo enviado ainda.";
+        return;
+      }
+      let boundsTotal = null;
+      listaEl.innerHTML = camadas.map((c, i) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:6px 8px;border-radius:6px;margin-bottom:4px;border:1px solid #334155;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px;" title="${c.nome}">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${corPorNomeArquivo(c.nome)};margin-right:6px;"></span>${c.nome}
+          </span>
+          <button type="button" onclick="removerCamadaUpload(${i})" style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:700;">✕</button>
+        </div>
+      `).join("");
+
+      camadas.forEach((c) => {
+        const cor = corPorNomeArquivo(c.nome);
+        const layer = L.geoJSON(c.dados, {
+          style: () => ({ color: cor, weight: 2.5, fillOpacity: 0.12 }),
+          pointToLayer: (f, latlng) => L.circleMarker(latlng, { radius: 6, color: "#0f172a", weight: 1.5, fillColor: cor, fillOpacity: 0.95 }),
+          onEachFeature: (f, l) => {
+            const props = f.properties || {};
+            const nome = props.nome || props.NOME || props.name || props.localidade || "";
+            if (nome) l.bindTooltip(String(nome), { sticky: true });
+            const linhas = Object.entries(props).slice(0, 8).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join("<br/>");
+            if (linhas) l.bindPopup(`<div style="font-size:12px"><em>${c.nome}</em><br/>${linhas}</div>`);
+          }
+        }).addTo(camadaGeoUpload);
+        try {
+          const b = layer.getBounds();
+          if (b.isValid()) boundsTotal = boundsTotal ? boundsTotal.extend(b) : b;
+        } catch (_) {}
+      });
+      if (boundsTotal && boundsTotal.isValid()) map.fitBounds(boundsTotal, { padding: [25, 25] });
+    }
+
+    window.removerCamadaUpload = function (index) {
+      const camadas = carregarCamadasDoCache();
+      camadas.splice(index, 1);
+      salvarCamadasNoCache(camadas);
+      renderizarCamadasUpload();
+    };
+
+    document.getElementById("inputGeoJson").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      const msg = document.getElementById("msgGeoJson");
+      if (!files.length) return;
+      const camadas = carregarCamadasDoCache();
+      let ok = 0, erros = 0;
+      for (const file of files) {
+        try {
+          const json = JSON.parse(await file.text());
+          const idx = camadas.findIndex((c) => c.nome === file.name);
+          if (idx >= 0) camadas.splice(idx, 1);
+          camadas.push({ nome: file.name, dados: json });
+          ok++;
+        } catch (_) { erros++; }
+      }
+      try { salvarCamadasNoCache(camadas); } catch (_) {
+        msg.style.color = "#fbbf24";
+        msg.textContent = "Exibido no mapa, mas excedeu o limite do cache local.";
+      }
+      renderizarCamadasUpload();
+      msg.style.color = erros ? "#fca5a5" : "#86efac";
+      msg.textContent = erros ? `${ok} ok, ${erros} inválido(s).` : `${ok} arquivo(s) carregado(s) offline.`;
+      e.target.value = "";
+    });
+
+    document.getElementById("btnLimparGeoJson").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_GEO_KEY);
+      document.getElementById("msgGeoJson").textContent = "Camadas removidas.";
+      renderizarCamadasUpload();
+    });
+
+    // Sombra de rota OSRM + fallback offline
+    async function travarRotaComSombra(origem, destino, tipoVeiculo, paradasMin) {
+      camadaRotaSombra.clearLayers();
+      let coords = [[origem.lat, origem.lng], [destino.lat, destino.lng]];
+      let distanciaKm = +(window.calcularDistanciaKm(origem.lat, origem.lng, destino.lat, destino.lng) * 1.25).toFixed(1);
+      let duracaoMin = Math.round((distanciaKm / Math.max(destino.velMedia || 45, 25)) * 60);
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${origem.lng},${origem.lat};${destino.lng},${destino.lat}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        const json = await resp.json();
+        if (json.routes?.[0]) {
+          const r = json.routes[0];
+          coords = r.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          distanciaKm = +(r.distance / 1000).toFixed(1);
+          duracaoMin = Math.round(r.duration / 60);
+        }
+      } catch (_) {}
+
+      L.polyline(coords, { color: "#0ea5e9", weight: 12, opacity: 0.28, lineCap: "round" }).addTo(camadaRotaSombra);
+      const linha = L.polyline(coords, { color: "#38bdf8", weight: 3.5, dashArray: "8,6", opacity: 0.95 }).addTo(camadaRotaSombra);
+      map.fitBounds(linha.getBounds(), { padding: [35, 35] });
+
+      const tempoTotalMin = duracaoMin + paradasMin;
+      const comb = window.calcularCustoCombustivel(distanciaKm, tipoVeiculo);
+      const box = document.getElementById("resumoRota");
+      box.style.display = "block";
+      box.innerHTML =
+        `<strong>${origem.nome} → ${destino.nome}</strong><br/>` +
+        `Distância: <strong>${distanciaKm} km</strong> • Tempo c/ paradas (${paradasMin} min): <strong>${tempoTotalMin} min</strong><br/>` +
+        `Combustível (${tipoVeiculo}, ${comb.kmPorLitro} km/L): <strong>${comb.litros} L (R$ ${comb.valor.toFixed(2).replace(".", ",")})</strong>`;
+    }
+
+    document.getElementById("btnTravarRota").addEventListener("click", () => {
+      const origem = destinos[document.getElementById("rotaOrigem").value] || destinos[0];
+      const destino = destinos[document.getElementById("rotaDestino").value] || destinos[1];
+      const paradasMin = Math.max(0, parseInt(document.getElementById("rotaParadas").value || "10", 10));
+      const veiculo = estado.veiculos.find(v => v.id === document.getElementById("rotaVeiculo").value);
+      travarRotaComSombra(origem, destino, veiculo?.tipo || "carro", paradasMin);
+    });
 
     async function carregarCamadasGeoJSON() {
       for (const [arquivo, grupo] of [
         ["lim_municipio.geojson", camadaLimite],
         ["localidades_sao_lourenco.geojson", camadaLocalidades]
       ]) {
-        try {
-          const r = await fetch(arquivo);
-          if (r.ok) grupo.addData(await r.json());
-        } catch (_) {}
+        try { const r = await fetch(arquivo); if (r.ok) grupo.addData(await r.json()); } catch (_) {}
       }
     }
 
     async function mostrarTrilhaDoDia(veiculoId, placa) {
-      const inicioDia = new Date();
-      inicioDia.setHours(0, 0, 0, 0);
-
-      const { data } = await sb
-        .from("historico_posicoes")
-        .select("lat, lng, registrado_em")
-        .eq("veiculo_id", veiculoId)
-        .gte("registrado_em", inicioDia.toISOString())
-        .order("registrado_em", { ascending: true });
-
+      const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+      const { data } = await sb.from("historico_posicoes").select("lat, lng, registrado_em")
+        .eq("veiculo_id", veiculoId).gte("registrado_em", inicioDia.toISOString()).order("registrado_em", { ascending: true });
       if (trilhaAtual) map.removeLayer(trilhaAtual);
-      if (!data || data.length === 0) return;
-
-      const coords = data.map(p => [p.lat, p.lng]);
-      trilhaAtual = L.polyline(coords, { color: "#facc15", weight: 4 }).addTo(map);
+      if (!data?.length) return;
+      trilhaAtual = L.polyline(data.map(p => [p.lat, p.lng]), { color: "#facc15", weight: 4 }).addTo(map);
       map.fitBounds(trilhaAtual.getBounds(), { padding: [30, 30] });
       trilhaAtual.bindPopup(`Trilha de hoje • <strong>${placa}</strong> (${data.length} pontos)`).openPopup();
     }
@@ -175,81 +340,90 @@
       camadaFrota.clearLayers();
       const lista = document.getElementById("listaCentral");
       const selParear = document.getElementById("parearVeiculo");
-      const valorAnterior = selParear.value;
+      const selRota = document.getElementById("rotaVeiculo");
+      const prevParear = selParear.value;
+      const prevRota = selRota.value;
 
-      selParear.innerHTML = estado.veiculos.length
-        ? estado.veiculos.map(v => `<option value="${v.id}">${v.placa} — ${v.modelo}</option>`).join("")
+      const optionsHtml = estado.veiculos.length
+        ? estado.veiculos.map(v => `<option value="${v.id}">${v.placa} — ${v.modelo} (${v.tipo})</option>`).join("")
         : `<option value="">Nenhum veículo cadastrado</option>`;
-      if (valorAnterior && estado.veiculos.some(v => v.id === valorAnterior)) {
-        selParear.value = valorAnterior;
-      }
+      selParear.innerHTML = optionsHtml;
+      selRota.innerHTML = optionsHtml;
+      if (prevParear && estado.veiculos.some(v => v.id === prevParear)) selParear.value = prevParear;
+      if (prevRota && estado.veiculos.some(v => v.id === prevRota)) selRota.value = prevRota;
 
       lista.innerHTML = estado.veiculos.map(v => {
         const pos = estado.posicoes.find(p => p.veiculo_id === v.id);
         const icone = icones[v.tipo] || "🚗";
-
         if (pos && document.getElementById("chkFrota").checked) {
           const divIcon = L.divIcon({
             html: `<div style="font-size:26px;filter:drop-shadow(0 2px 3px #000)">${icone}</div>`,
             className: "", iconSize: [30, 30], iconAnchor: [15, 15]
           });
           L.marker([pos.lat, pos.lng], { icon: divIcon })
-            .bindPopup(
-              `<strong>${v.placa}</strong> • ${v.secretaria}<br/>` +
-              `Vel: ${pos.velocidade ?? 0} km/h | Bat: ${pos.bateria ?? "--"}%` +
-              (pos.numero_celular ? `<br/>Linha: ${pos.numero_celular}` : "")
-            )
+            .bindPopup(`<strong>${v.placa}</strong> • ${v.secretaria}<br/>Vel: ${pos.velocidade ?? 0} km/h | Bat: ${pos.bateria ?? "--"}%`)
             .addTo(camadaFrota);
         }
-
         return `
           <div class="item-frota" onclick="mostrarTrilhaDoDia('${v.id}', '${v.placa}')">
-            <div class="linha-topo">
-              <span>${icone} ${v.placa}</span>
-              <span>${pos ? (pos.velocidade ?? 0) + " km/h" : "—"}</span>
-            </div>
+            <div class="linha-topo"><span>${icone} ${v.placa}</span><span>${pos ? (pos.velocidade ?? 0) + " km/h" : "—"}</span></div>
             <div class="meta">${v.modelo} • ${v.secretaria} • Bat: ${pos?.bateria ?? "--"}%</div>
-          </div>
-        `;
+          </div>`;
       }).join("") || "<p class='meta'>Nenhum veículo cadastrado.</p>";
     }
 
     async function sincronizar() {
-      const [{ data: veiculos }, { data: posicoes }] = await Promise.all([
-        sb.from("veiculos").select("*").eq("ativo", true).order("placa"),
-        sb.from("posicoes_atuais").select("*")
-      ]);
-      estado = { veiculos: veiculos || [], posicoes: posicoes || [] };
-      renderCentral();
+      try {
+        const [{ data: veiculos }, { data: posicoes }] = await Promise.all([
+          sb.from("veiculos").select("*").eq("ativo", true).order("placa"),
+          sb.from("posicoes_atuais").select("*")
+        ]);
+        estado = { veiculos: veiculos || [], posicoes: posicoes || [] };
+        localStorage.setItem("cache_veiculos_slp", JSON.stringify(estado.veiculos));
+        renderCentral();
+      } catch (_) {
+        estado.veiculos = JSON.parse(localStorage.getItem("cache_veiculos_slp") || "[]");
+        renderCentral();
+      }
     }
 
     document.getElementById("btnMinhaPosicao").addEventListener("click", () => {
-      if (!navigator.geolocation) {
-        alert("Geolocalização não suportada neste navegador.");
-        return;
+      if (!navigator.geolocation) return alert("Geolocalização não suportada.");
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+        if (marcadorUsuario) map.removeLayer(marcadorUsuario);
+        if (circuloPrecisao) map.removeLayer(circuloPrecisao);
+        marcadorUsuario = L.circleMarker([lat, lng], { radius: 8, color: "#fff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1 })
+          .addTo(map).bindPopup(`Você está aqui (±${Math.round(accuracy)} m)`).openPopup();
+        circuloPrecisao = L.circle([lat, lng], { radius: accuracy, color: "#38bdf8", weight: 1, fillOpacity: 0.15 }).addTo(map);
+        map.setView([lat, lng], 16, { animate: true });
+      }, (err) => alert("Erro GPS: " + err.message), { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+    });
+
+    document.getElementById("btnCentralizar").addEventListener("click", () => map.setView(APP_CONFIG.MUNICIPIO_CENTRO, APP_CONFIG.ZOOM_PADRAO, { animate: true }));
+    document.getElementById("btnTelaCheia").addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    });
+
+    document.getElementById("btnRegua").addEventListener("click", () => {
+      modoRegua = !modoRegua;
+      pontosRegua = [];
+      camadaRegua.clearLayers();
+      alert(modoRegua ? "Régua ativada: clique em 2 pontos no mapa." : "Régua desativada.");
+    });
+
+    map.on("click", (e) => {
+      if (!modoRegua) return;
+      pontosRegua.push(e.latlng);
+      L.circleMarker(e.latlng, { radius: 6, color: "#facc15", fillOpacity: 1 }).addTo(camadaRegua);
+      if (pontosRegua.length === 2) {
+        const km = window.calcularDistanciaKm(pontosRegua[0].lat, pontosRegua[0].lng, pontosRegua[1].lat, pontosRegua[1].lng);
+        const linha = L.polyline(pontosRegua, { color: "#facc15", weight: 3, dashArray: "6,6" }).addTo(camadaRegua);
+        linha.bindPopup(`Linha reta: <strong>${km.toFixed(2)} km</strong><br/>Estrada est.: <strong>${(km * 1.25).toFixed(2)} km</strong>`).openPopup();
+        pontosRegua = [];
+        modoRegua = false;
       }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-          if (marcadorUsuario) map.removeLayer(marcadorUsuario);
-          if (circuloPrecisao) map.removeLayer(circuloPrecisao);
-
-          marcadorUsuario = L.circleMarker([lat, lng], {
-            radius: 8, color: "#ffffff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1
-          })
-            .addTo(map)
-            .bindPopup(`Você está aqui (±${Math.round(accuracy)} m)`)
-            .openPopup();
-
-          circuloPrecisao = L.circle([lat, lng], {
-            radius: accuracy, color: "#38bdf8", weight: 1, fillOpacity: 0.15
-          }).addTo(map);
-
-          map.setView([lat, lng], 16, { animate: true });
-        },
-        (err) => alert("Não foi possível obter a posição: " + err.message),
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
     });
 
     document.getElementById("btnSalvarVeiculo").addEventListener("click", async () => {
@@ -258,22 +432,12 @@
       const secretaria = document.getElementById("secretaria").value;
       const tipo = document.getElementById("tipo").value;
       const msg = document.getElementById("msgCadastro");
-
-      if (!placa || !modelo) {
-        msg.style.color = "#fca5a5";
-        msg.textContent = "Preencha placa e modelo.";
-        return;
-      }
-
+      if (!placa || !modelo) { msg.style.color = "#fca5a5"; msg.textContent = "Preencha placa e modelo."; return; }
       const { error } = await sb.from("veiculos").insert({ placa, modelo, secretaria, tipo });
-      if (error) {
-        msg.style.color = "#fca5a5";
-        msg.textContent = "Erro: " + error.message;
-      } else {
-        msg.style.color = "#86efac";
-        msg.textContent = `Veículo ${placa} cadastrado!`;
-        document.getElementById("placa").value = "";
-        document.getElementById("modelo").value = "";
+      if (error) { msg.style.color = "#fca5a5"; msg.textContent = "Erro: " + error.message; }
+      else {
+        msg.style.color = "#86efac"; msg.textContent = `Veículo ${placa} cadastrado!`;
+        document.getElementById("placa").value = ""; document.getElementById("modelo").value = "";
         sincronizar();
       }
     });
@@ -283,52 +447,24 @@
       const numero = document.getElementById("celularNumero").value.trim();
       const codigo = document.getElementById("codigoPareamento").value.trim().toUpperCase();
       const msg = document.getElementById("msgPareamento");
-
-      if (!numero || !codigo) {
-        msg.style.color = "#fca5a5";
-        msg.textContent = "Informe o número do celular e o código.";
-        return;
-      }
-
-      const { error } = await sb.from("dispositivos_gps").upsert(
-        {
-          veiculo_id: veiculoId,
-          numero_celular: numero,
-          codigo_pareamento: codigo,
-          status: "pareado",
-          pareado_em: new Date().toISOString()
-        },
-        { onConflict: "codigo_pareamento" }
-      );
-
-      if (error) {
-        msg.style.color = "#fca5a5";
-        msg.textContent = "Erro ao vincular: " + error.message;
-      } else {
-        msg.style.color = "#86efac";
-        msg.textContent = `Celular ${numero} vinculado ao código ${codigo}.`;
-        document.getElementById("celularNumero").value = "";
-        document.getElementById("codigoPareamento").value = "";
-      }
+      if (!numero || !codigo) { msg.style.color = "#fca5a5"; msg.textContent = "Informe número e código."; return; }
+      const { error } = await sb.from("dispositivos_gps").upsert({
+        veiculo_id: veiculoId, numero_celular: numero, codigo_pareamento: codigo,
+        status: "pareado", pareado_em: new Date().toISOString()
+      }, { onConflict: "codigo_pareamento" });
+      msg.style.color = error ? "#fca5a5" : "#86efac";
+      msg.textContent = error ? "Erro: " + error.message : `Celular ${numero} vinculado a ${codigo}.`;
     });
 
-    document.getElementById("btnLimparTrilha").addEventListener("click", () => {
-      if (trilhaAtual) { map.removeLayer(trilhaAtual); trilhaAtual = null; }
-    });
-
-    document.getElementById("chkLimite").addEventListener("change", e =>
-      e.target.checked ? map.addLayer(camadaLimite) : map.removeLayer(camadaLimite)
-    );
-    document.getElementById("chkLocalidades").addEventListener("change", e =>
-      e.target.checked ? map.addLayer(camadaLocalidades) : map.removeLayer(camadaLocalidades)
-    );
+    document.getElementById("btnLimparTrilha").addEventListener("click", () => { if (trilhaAtual) { map.removeLayer(trilhaAtual); trilhaAtual = null; } });
+    document.getElementById("chkLimite").addEventListener("change", e => e.target.checked ? map.addLayer(camadaLimite) : map.removeLayer(camadaLimite));
+    document.getElementById("chkLocalidades").addEventListener("change", e => e.target.checked ? map.addLayer(camadaLocalidades) : map.removeLayer(camadaLocalidades));
     document.getElementById("chkFrota").addEventListener("change", renderCentral);
 
-    sb.channel("central-frota")
-      .on("postgres_changes", { event: "*", schema: "public", table: "posicoes_atuais" }, sincronizar)
-      .subscribe();
+    sb.channel("central-frota").on("postgres_changes", { event: "*", schema: "public", table: "posicoes_atuais" }, sincronizar).subscribe();
 
     carregarCamadasGeoJSON();
+    renderizarCamadasUpload();
     sincronizar();
   </script>
 </body>
